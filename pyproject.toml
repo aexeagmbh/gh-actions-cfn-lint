@@ -1,0 +1,14 @@
+# Settings for `uv pip compile`, which compiles requirements.txt here and in
+# Dependabot's updates; the action itself installs only requirements.txt.
+#
+# uv ignores releases younger than 7 days, so an update takes the newest
+# release that is at least 7 days old. Dependabot's cooldown alone does not do
+# that (see .github/dependabot.yml). cfn-lint-ax is ours, so it is exempt. To
+# take a younger release of another package, exempt it here for a while (see
+# README). uv 0.9.25 or newer is needed; older versions ignore this file.
+#
+# The table is [tool.uv.pip], not [tool.uv]: for `uv pip` commands, a [pip]
+# table in a user's uv config would override [tool.uv], but not this one.
+[tool.uv.pip]
+exclude-newer = "7 days"
+exclude-newer-package = { cfn-lint-ax = false }
