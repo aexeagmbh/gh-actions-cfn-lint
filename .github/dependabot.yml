@@ -16,7 +16,10 @@
 # decides when a package is due: once a release newer than its pin is 7 days
 # old. It does not choose the version; the uv run that does would take the
 # newest one, however new. `exclude-newer` in pyproject.toml makes that run
-# ignore releases younger than 7 days. Security updates, which are off here,
+# ignore releases younger than 7 days, and `prerelease = "explicit"` keeps it
+# from taking a pre-release that requirements.in doesn't ask for; a
+# dependency that would need one is held back, reported only as "No update
+# possible" in the job's log. Security updates, which are off here,
 # would skip the cooldown but not `exclude-newer`, and fail for a fix younger
 # than 7 days (dependabot/dependabot-core#16984). cfn-lint-ax is ours, so it
 # skips both, and the daily schedule brings a release of it here the next

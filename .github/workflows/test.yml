@@ -87,15 +87,41 @@ jobs:
           RULES: ${{ steps.rules.outcome }}
           SERVERLESS_RULES: ${{ steps.serverless-rules.outcome }}
 
-  # The one check for branch protection to require, whatever the matrix
-  # above holds. Dependabot's pull requests merge once it passes.
+  # Fails when requirements.txt pins a pre-release that requirements.in does
+  # not ask for. pyproject.toml keeps uv from taking one, but the action runs
+  # fine with a pre-release, so if that setting were ever skipped (an old uv,
+  # `--pre` in the header), nothing else would stop it: sympy 1.15.0rc2
+  # merged that way and stayed 16 days.
+  pre-releases:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check requirements.txt for pre-releases
+        run: |
+          status=0
+          while read -r name version; do
+            # Match the name as written in requirements.in: case, -, _ and . vary.
+            name_re=$(sed -E 's/[-_.]+/[-_.]+/g' <<< "${name}")
+            if ! grep -qiE "^${name_re}[[:space:]]*[<>=!~][^#]*([0-9](a|b|rc)[0-9]|\.dev[0-9])" requirements.in; then
+              echo "::error file=requirements.txt::${name} ${version} is a pre-release, and requirements.in does not ask for one"
+              status=1
+            fi
+          done < <(sed -nE 's/^([A-Za-z0-9_.-]+)==([^ ;]*([0-9](a|b|rc)[0-9]|\.dev[0-9])[^ ;]*).*/\1 \2/p' requirements.txt)
+          exit "${status}"
+
+  # The one check for branch protection to require, whatever the jobs above
+  # hold. Dependabot's pull requests merge once it passes.
   result:
     if: always()
-    needs: action
+    needs: [action, pre-releases]
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
       - name: Check the test results
-        run: test "${RESULT}" = success
+        run: test "${ACTION}" = success && test "${PRE_RELEASES}" = success
         env:
-          RESULT: ${{ needs.action.result }}
+          ACTION: ${{ needs.action.result }}
+          PRE_RELEASES: ${{ needs.pre-releases.result }}
