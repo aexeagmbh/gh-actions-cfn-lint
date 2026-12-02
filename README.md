@@ -26,13 +26,24 @@ uv pip compile requirements.in --universal --python-version 3.11 --generate-hash
 
 `--universal` resolves for every Python from 3.11 on, pinning a package once per Python version
 where one version can't serve them all. uv also reads `pyproject.toml`, which makes it skip
-releases younger than 7 days (see below). That needs uv 0.9.25 or newer; older versions ignore
-the file. Compile against PyPI: if your uv config sets another default index, add
+releases younger than 7 days and pre-releases that `requirements.in` doesn't ask for (see below).
+That needs uv 0.9.25 or newer; older versions ignore the file.
+
+Keep the header of `requirements.txt` as the command above writes it. Dependabot reads options
+from the whole file: if it contains `--pre`, even as part of `--prerelease`, Dependabot compiles
+with `--pre` and takes pre-releases again.
+
+Compile against PyPI: if your uv config sets another default index, add
 `--default-index https://pypi.org/simple`, but not `--no-config`, which would skip
-`pyproject.toml` too. If your uv config adds further indexes, which `--default-index` leaves in,
-compile with `--no-config --exclude-newer "7 days" --exclude-newer-package cfn-lint-ax=false`
-instead, and put back the header of `requirements.txt`, which then lists these flags. Another
-index can add md5 hashes, which pip refuses.
+`pyproject.toml` too. Another index can add md5 hashes, which pip refuses. If your uv config adds
+further indexes, which `--default-index` leaves in, leave your config out and pass the settings
+of `pyproject.toml` yourself. `UV_CUSTOM_COMPILE_COMMAND` keeps those flags out of the header:
+
+```sh
+UV_CUSTOM_COMPILE_COMMAND="uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes --output-file requirements.txt" \
+  uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes --output-file requirements.txt \
+  --no-config --exclude-newer "7 days" --exclude-newer-package cfn-lint-ax=false --prerelease explicit
+```
 
 Dependabot updates `requirements.txt` daily, and its pull requests merge by themselves when the
 tests pass. An update takes the newest release that is at least 7 days old, so a broken release
@@ -41,6 +52,15 @@ has time to be yanked or fixed first. Two settings do this together: the cooldow
 makes uv pick a release old enough. The cooldown alone would take the newest release, however new.
 cfn-lint-ax, our own package, is exempt from both and comes the next day, unless it needs a
 dependency release younger than 7 days: then it waits until that release is 7 days old.
+
+`prerelease = "explicit"` in `pyproject.toml` lets uv take a pre-release only when
+`requirements.in` asks for one, such as `cfn-lint-ax>=2.0.0rc1`. uv 0.12 and newer, which
+Dependabot runs, otherwise take a pre-release when that is the only way to reach a newer version
+of a dependency: in November 2026 an update of mpmath brought in a release candidate of sympy,
+because sympy 1.14.0 requires `mpmath<1.4`. A dependency like that is now held back without a
+sign: Dependabot's daily job reports "No update possible" for it and doesn't fail. As of
+December 2026 that is mpmath, until a stable sympy accepts mpmath 1.4. The tests fail when
+`requirements.txt` pins a pre-release that `requirements.in` doesn't ask for.
 
 To take a younger release, such as an urgent fix, add `<package> = false` to
 `exclude-newer-package` in `pyproject.toml`, compile with `-P <package>`, and commit both files.
@@ -73,7 +93,8 @@ Python too.
 in `test/`. `templates-only` is the supported setup: a `.cfnlintrc` with only `templates`.
 `user-config` has `append_rules` in `~/.cfnlintrc` next to the action's flag, which must not break
 the run. Each lints a template that must pass, then two that must fail, each breaking a rule from
-only one of the two cfn-lint-ax packs.
+only one of the two cfn-lint-ax packs. Another job fails when `requirements.txt` pins a
+pre-release that `requirements.in` doesn't ask for.
 
 
 ## Inputs

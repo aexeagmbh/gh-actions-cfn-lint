@@ -7,8 +7,15 @@
 # take a younger release of another package, exempt it here for a while (see
 # README). uv 0.9.25 or newer is needed; older versions ignore this file.
 #
+# uv takes a pre-release only when requirements.in asks for one. uv 0.12 and
+# newer, which Dependabot runs, otherwise take one when that is the only way to
+# reach a requested version: Dependabot's update of mpmath to 1.4.1 brought in
+# sympy 1.15.0rc2, because sympy 1.14.0 requires mpmath<1.4. Now mpmath stays
+# below 1.4 until a stable sympy accepts it. test.yml checks the pins as well.
+#
 # The table is [tool.uv.pip], not [tool.uv]: for `uv pip` commands, a [pip]
 # table in a user's uv config would override [tool.uv], but not this one.
 [tool.uv.pip]
 exclude-newer = "7 days"
 exclude-newer-package = { cfn-lint-ax = false }
+prerelease = "explicit"
