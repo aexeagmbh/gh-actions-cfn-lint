@@ -8,10 +8,10 @@ This action runs cfn-lint with the cfn-lint-ax rules enabled (see below).
 - A Linux or macOS runner. Windows runners are not supported.
 - Python as `python` on the `PATH`, with the `venv` module (on Debian/Ubuntu: the `python3-venv`
   package), e.g. via `actions/setup-python`. cfn-lint declares the Python versions it supports in
-  its package metadata (currently `>=3.10,<3.16`), and pip will not install it outside that range.
+  its package metadata (currently `>=3.11,<3.16`), and pip will not install it outside that range.
   Pin a supported minor version such as `python-version: "3.14"` rather than `3.x`, which picks up
-  a new Python release before cfn-lint supports it. The action's tests cover Python 3.10 to 3.15
-  (see [Tests](#tests)).
+  a new Python release before cfn-lint supports it. Avoid Python 3.14.1: networkx, which cfn-lint
+  needs, excludes that release. The action's tests cover Python 3.11 to 3.15 (see [Tests](#tests)).
 
 
 ## Versions
@@ -21,10 +21,10 @@ against hashes, from `requirements.txt`. That file is compiled from the ranges i
 `requirements.in`:
 
 ```sh
-uv pip compile requirements.in --universal --python-version 3.10 --generate-hashes --output-file requirements.txt
+uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes --output-file requirements.txt
 ```
 
-`--universal` resolves for every Python from 3.10 on, pinning a package once per Python version
+`--universal` resolves for every Python from 3.11 on, pinning a package once per Python version
 where one version can't serve them all. Compile against PyPI: if your uv config sets another
 index, add `--no-config --default-index https://pypi.org/simple`. Another index can add md5
 hashes, which pip refuses.
@@ -38,10 +38,20 @@ they move the pin.
 `requirements.in` caps the major versions of cfn-lint and cfn-lint-ax. Moving a cap means editing
 `requirements.in` and compiling again.
 
+`--python-version` is the oldest Python the action supports. Once cfn-lint or one of its
+dependencies drops that Python in a release, Dependabot can't take that release: it pins the new
+version for every Python from `--python-version` on, and its daily job fails with
+`dependency_file_not_resolvable`. The other packages still get their updates. To take the release,
+raise `--python-version` to the new minimum and compile again without `--upgrade`, so the pins
+stay and Dependabot brings the updates. Also move the test matrix and the Python versions in this
+README. While cfn-lint itself still supports the old Python, raising it is a choice: the
+alternative is to leave the job failing, and the release held back, until cfn-lint drops that
+Python too.
+
 
 ## Tests
 
-`.github/workflows/test.yml` runs the action on every Python from 3.10 to 3.15, with two fixtures
+`.github/workflows/test.yml` runs the action on every Python from 3.11 to 3.15, with two fixtures
 in `test/`. `templates-only` is the supported setup: a `.cfnlintrc` with only `templates`.
 `user-config` has `append_rules` in `~/.cfnlintrc` next to the action's flag, which must not break
 the run. Each lints a template that must pass, then two that must fail, each breaking a rule from
