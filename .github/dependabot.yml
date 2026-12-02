@@ -11,13 +11,20 @@
 # itself once that passes (dependabot-auto-merge.yml). Repositories using
 # the action from @main get it with that merge.
 #
-# The 7-day cooldown leaves a broken release time to be yanked or fixed
-# before it gets here; security updates skip it. cfn-lint-ax is ours, so it
-# skips the cooldown, and the daily schedule brings a release of it here the
-# next day. It has a group, and so a pull request, of its own: a group's
-# pull request merges only once all of its updates pass the tests, so a
-# failing update of another package would otherwise hold a cfn-lint-ax
-# release back, and the other way round.
+# An update takes the newest release that is at least 7 days old, so a broken
+# release has time to be yanked or fixed first. The cooldown below only
+# decides when a package is due: once a release newer than its pin is 7 days
+# old. It does not choose the version; the uv run that does would take the
+# newest one, however new. `exclude-newer` in pyproject.toml makes that run
+# ignore releases younger than 7 days. Security updates, which are off here,
+# would skip the cooldown but not `exclude-newer`, and fail for a fix younger
+# than 7 days (dependabot/dependabot-core#16984). cfn-lint-ax is ours, so it
+# skips both, and the daily schedule brings a release of it here the next
+# day, unless it needs a dependency release younger than 7 days. It has a
+# group, and so a pull request, of its own: a group's pull request merges
+# only once all of its updates pass the tests, so a failing update of another
+# package would otherwise hold a cfn-lint-ax release back, and the other way
+# round.
 version: 2
 
 updates:

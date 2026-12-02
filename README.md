@@ -25,15 +25,33 @@ uv pip compile requirements.in --universal --python-version 3.11 --generate-hash
 ```
 
 `--universal` resolves for every Python from 3.11 on, pinning a package once per Python version
-where one version can't serve them all. Compile against PyPI: if your uv config sets another
-index, add `--no-config --default-index https://pypi.org/simple`. Another index can add md5
-hashes, which pip refuses.
+where one version can't serve them all. uv also reads `pyproject.toml`, which makes it skip
+releases younger than 7 days (see below). That needs uv 0.9.25 or newer; older versions ignore
+the file. Compile against PyPI: if your uv config sets another default index, add
+`--default-index https://pypi.org/simple`, but not `--no-config`, which would skip
+`pyproject.toml` too. If your uv config adds further indexes, which `--default-index` leaves in,
+compile with `--no-config --exclude-newer "7 days" --exclude-newer-package cfn-lint-ax=false`
+instead, and put back the header of `requirements.txt`, which then lists these flags. Another
+index can add md5 hashes, which pip refuses.
 
-Dependabot updates `requirements.txt` daily, once a release is 7 days old (cfn-lint-ax, our own
-package, without waiting), and its pull requests merge by themselves when the tests pass. It stays
-within the ranges in `requirements.in` and never changes them. Repositories using the action from
-`@main` get an update when it merges; repositories that pin the action to a commit get it when
-they move the pin.
+Dependabot updates `requirements.txt` daily, and its pull requests merge by themselves when the
+tests pass. An update takes the newest release that is at least 7 days old, so a broken release
+has time to be yanked or fixed first. Two settings do this together: the cooldown in
+`.github/dependabot.yml` decides when a package is due, and `exclude-newer` in `pyproject.toml`
+makes uv pick a release old enough. The cooldown alone would take the newest release, however new.
+cfn-lint-ax, our own package, is exempt from both and comes the next day, unless it needs a
+dependency release younger than 7 days: then it waits until that release is 7 days old.
+
+To take a younger release, such as an urgent fix, add `<package> = false` to
+`exclude-newer-package` in `pyproject.toml`, compile with `-P <package>`, and commit both files.
+Exempt any young release that the package needs as well. Remove the entry once the release is 7
+days old; until then, Dependabot takes each new release of that package without waiting. An
+exemption on the command line doesn't last: the next compile or Dependabot update goes back to
+an older release.
+
+Dependabot stays within the ranges in `requirements.in` and never changes them. Repositories using
+the action from `@main` get an update when it merges; repositories that pin the action to a commit
+get it when they move the pin.
 
 `requirements.in` caps the major versions of cfn-lint and cfn-lint-ax. Moving a cap means editing
 `requirements.in` and compiling again.
