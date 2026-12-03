@@ -86,6 +86,15 @@ README. While cfn-lint itself still supports the old Python, raising it is a cho
 alternative is to leave the job failing, and the release held back, until cfn-lint drops that
 Python too.
 
+Dependabot also can't take a release that lists fewer hashes than the pinned one, for example a
+release that no longer ships wheels for an old Python. Its daily job then fails on that package
+with `ValueError: unknown url type: '/pypi/<package>/json'`, while the other packages still get
+their updates. Take such a release by hand: compile with `-P <package>` and commit
+`requirements.txt`. This is a Dependabot bug
+([dependabot/dependabot-core#12260](https://github.com/dependabot/dependabot-core/issues/12260));
+once [its fix](https://github.com/dependabot/dependabot-core/pull/16945) is out, Dependabot takes
+such releases itself.
+
 
 ## Tests
 
